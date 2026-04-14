@@ -1,0 +1,33 @@
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+
+# ─── Virtual Environment ──────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ─── Personal / Sensitive Files ───────────────────────────────────────────────
+# Resume files contain personal contact information — do not commit
+resources/*.txt
+resources/*.pdf
+resources/*.docx
+
+# ─── Scraped Output (generated data, not source code) ─────────────────────────
+executions/output/
+scraped_*.csv
+
+# ─── OS & Editor ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# ─── Environment Variables ────────────────────────────────────────────────────
+.env
+*.env
