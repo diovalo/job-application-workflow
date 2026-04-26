@@ -1,6 +1,6 @@
 # Job Hunter — Automated Job Search & Resume Tailoring
 
-An end-to-end job hunting workflow built with Python and Streamlit. Scrape live job listings from multiple job boards, automatically classify the role, and generate a tailored LaTeX resume — all from a single dashboard.
+An end-to-end job hunting workflow built with Python and Streamlit. Scrape live job listings across multiple boards and locations, automatically tag seniority, score every listing against your base resumes, and generate a tailored LaTeX resume with a Career Coach report — all from one dashboard.
 
 ---
 
@@ -8,10 +8,11 @@ An end-to-end job hunting workflow built with Python and Streamlit. Scrape live 
 
 | Step | What happens |
 |------|-------------|
-| **Scrape** | Pulls live job listings from Indeed, LinkedIn, Glassdoor, and more via JobSpy |
-| **Classify** | Detects the role type (SDE, Data Analyst, ML Engineer, Java Full Stack) |
-| **Tailor** | Rewrites your resume summary and reorders bullets to match the job description |
-| **Review** | Scores both the base and tailored resume so you can see the improvement |
+| **Scrape** | Pulls live listings from Indeed, LinkedIn, Glassdoor, ZipRecruiter, and Google Jobs via JobSpy. Each `site × location` combination runs independently — one failure never kills the rest. |
+| **Tag & Score** | Detects seniority (Internship, Werkstudent, Junior, Mid-level, Senior) in EN / DE / FR / NL, classifies the role (SDE, Data Analyst, ML, Java FSD), and estimates a 1-10 base/potential resume score for every job. |
+| **Filter** | Narrow results by site, company, title, location, experience level, or minimum base score — all interactively. |
+| **Tailor** | Pick a job from the table, click **Tailor**, and get a rewritten LaTeX resume that leads with the keywords the JD cares about. |
+| **Coach** | A Career Coach Insights report explains *what changed* between the base and tailored resume, and what the score delta means. |
 
 ---
 
@@ -28,8 +29,8 @@ jobApplicationWorkflow/
 │   └── fsd_java_resume.txt
 └── skills/
     └── job_hunter/
-        ├── scraper.py            # Job board scraper (JobSpy)
-        ├── resume_tailor.py      # Classify → Tailor → Score pipeline
+        ├── scraper.py            # Multi-site / multi-location JobSpy wrapper
+        ├── resume_tailor.py      # Classify -> Tailor -> Score -> Insights pipeline
         └── output/               # Scraped CSVs and tailored .tex files
 ```
 
@@ -45,8 +46,8 @@ jobApplicationWorkflow/
 ### Step 1 — Clone the repository
 
 ```bash
-git clone <your-repo-url>
-cd jobApplicationWorkflow
+git clone https://github.com/diovalo/job-application-workflow.git
+cd job-application-workflow
 ```
 
 ### Step 2 — Create a virtual environment
@@ -57,7 +58,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-> If you see an execution policy error, run this first (one time only):
+> If you see an execution policy error, run this once:
 > ```powershell
 > Set-ExecutionPolicy Unrestricted -Scope CurrentUser
 > ```
@@ -80,13 +81,13 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-This installs: `streamlit`, `pandas`, `python-jobspy`, `numpy`, `anthropic`.
+This installs `streamlit`, `pandas`, `python-jobspy`, and `numpy`. The tailor runs entirely offline — no API key needed.
 
 ---
 
 ## Starting the App
 
-Every time you want to use the dashboard, run these two commands from the project root:
+From the project root:
 
 **Windows (PowerShell):**
 ```powershell
@@ -106,7 +107,7 @@ source .venv/bin/activate
 streamlit run dashboard.py
 ```
 
-Your browser will open automatically at `http://localhost:8501`.
+The browser opens automatically at `http://localhost:8501`.
 
 ---
 
@@ -117,30 +118,63 @@ Your browser will open automatically at `http://localhost:8501`.
 | Field | Description | Example |
 |-------|-------------|---------|
 | **Job Title** | Role or keywords to search for | `Software Developer` |
-| **Location** | City or country | `Germany` |
+| **Locations (comma-separated)** | One or more cities/countries | `Berlin, Munich, Hamburg` |
 | **Country (for Indeed)** | Required for non-US Indeed searches | `germany` |
 | **Job Boards** | Pick one or more sources | `indeed`, `linkedin` |
-| **Results per site** | How many listings to fetch | `20` |
-| **Max listing age** | Only show jobs newer than N hours | `720` (30 days) |
+| **Results per site** | Listings to fetch from each `site × location` combination | `20` |
+| **Max listing age** | Dropdown — `15 minutes` to `30 days` | `30 days` |
 
-### 2. Run the scraper
+Click **Search Jobs**.
 
-Click **Run Scraper**. The scraper contacts the selected job boards and returns matching listings.
+### 2. Read the results table
 
-- A summary shows total jobs found, boards searched, and unique companies
-- Use the inline filters to narrow by site, company name, or job title
-- Click any **Job URL** to open the original posting
-- Use **Download CSV** to save the full results
+Every scraped row is enriched with:
 
-### 3. View the scraper log
+| Column | Meaning |
+|--------|---------|
+| **Est. Base** | 1-10 estimate of how well your *current* resume already matches this JD |
+| **Est. Potential** | 1-10 estimate of how well it *could* match after tailoring |
+| **Experience Tag** | Detected seniority (Internship · Werkstudent · Junior/Fresher · Mid-level · Senior) |
 
-Expand the **Scraper log** section to see the raw output if something looks wrong.
+The header strip shows total jobs, boards searched, and unique companies.
+
+### 3. Filter
+
+Six filters sit above the table:
+
+- **Site** — multiselect of boards present in the results
+- **Search company** — substring match
+- **Search title** — substring match
+- **Min Base Score** — slider, hide anything below the threshold
+- **Experience Level** — multiselect of seniority tags
+- **Filter by Location** — multiselect of every unique location string in the dataset
+
+Filters compose, and the caption updates live: *Showing **42** of 117 jobs*.
+
+### 4. Tailor a resume from the dashboard
+
+Below the table:
+
+1. The **Select a job to tailor for** dropdown lists every row that survived the filters.
+2. Pick one — three metric cards show its experience level, est. base score, and est. potential.
+3. Click **Tailor Resume for Selected Job**.
+
+The dashboard runs the tailor as a subprocess, then renders:
+
+- The base resume that was auto-selected (e.g. `sde_resume.txt`)
+- Actual base score and actual tailored score with the delta
+- The full tailored LaTeX (copy or download as `.tex`)
+- A **Career Coach Insights** panel explaining what changed and why
+
+### 5. Logs
+
+Both the scraper and tailor expose a collapsible **log** block underneath their output. Open it whenever something looks wrong.
 
 ---
 
-## Using the Resume Tailor (Terminal)
+## Running the Resume Tailor from the Terminal
 
-The resume tailor runs from the terminal. It automatically picks up the most recent scraped CSV and tailors your resume for the first job in the list.
+The tailor also works standalone. By default it picks up the most recent scraped CSV.
 
 ```bash
 # Auto mode — finds the latest CSV automatically
@@ -155,34 +189,41 @@ python skills/job_hunter/resume_tailor.py \
 python skills/job_hunter/resume_tailor.py --auto --resume resources/fsd_java_resume.txt
 ```
 
-**Output printed to terminal:**
-```
-resume_score_base_selected: sde_resume.txt
-resume_base_score: 5/10
-potential_tailored_resume_score: 7/10
+The output is structured for parsing — the dashboard reads it directly:
 
+```
+RESULT_BASE_FILE: sde_resume.txt
+RESULT_BASE_SCORE: 6
+RESULT_TAILORED_SCORE: 8
+LATEX_START
 % !TEX encoding = UTF-8
-...full LaTeX code...
+...full LaTeX...
+LATEX_END
+INSIGHTS_START
+- Summary rewritten to lead with JD-matching keywords: react, typescript
+- Reordered skills: Frontend bullet promoted to top
+- Score raised from 6/10 to 8/10
+INSIGHTS_END
 ```
 
-The tailored `.tex` file is also saved automatically to `skills/job_hunter/output/`.
+The `.tex` file is also saved to `skills/job_hunter/output/`.
 
 ---
 
 ## Viewing Your Tailored Resume
 
-The tailor outputs a `.tex` (LaTeX) file. To view it as a PDF:
+The tailor outputs a `.tex` (LaTeX) file. To compile it to a PDF:
 
 **Easiest — Overleaf (no install required):**
 1. Go to [overleaf.com](https://overleaf.com) and create a free account
 2. New Project → Blank Project
-3. Delete the default content, paste in your `.tex` file contents
-4. Click **Recompile** — PDF appears instantly on the right
+3. Delete the default content, paste in your `.tex` contents
+4. Click **Recompile**
 
 **VS Code (local):**
 1. Install the **LaTeX Workshop** extension
 2. Install **MiKTeX** from [miktex.org](https://miktex.org/download)
-3. Open the `.tex` file and press `Ctrl+Alt+B` to build, `Ctrl+Alt+V` to preview
+3. Open the `.tex` file → `Ctrl+Alt+B` to build, `Ctrl+Alt+V` to preview
 
 ---
 
@@ -197,9 +238,9 @@ Your base resumes live in `/resources/`. Each is a LaTeX file using the `europas
 | `ml_resume.txt` | ML Engineer, Data Scientist, AI Engineer |
 | `fsd_java_resume.txt` | Java Full Stack, Spring Boot, Java Backend |
 
-The tailor automatically selects the right file based on the job title and description. You can override this with `--resume`.
+The tailor automatically picks the right file based on the job title and description. Override with `--resume`.
 
-To add a new role, create a new `.tex` file in `/resources/` and add an entry to `ROLE_KEYWORDS` and `RESUME_MAP` in `skills/job_hunter/resume_tailor.py`.
+To add a new role: drop a new `.tex` file into `/resources/` and add an entry to `ROLE_KEYWORDS` and `RESUME_MAP` in `skills/job_hunter/resume_tailor.py`.
 
 ---
 
@@ -208,21 +249,24 @@ To add a new role, create a new `.tex` file in `/resources/` and add an entry to
 ```bash
 python skills/job_hunter/scraper.py \
     --search_term "Data Analyst" \
-    --location "Berlin" \
+    --location "Berlin, Munich, Hamburg" \
     --sites "indeed,linkedin" \
     --country "germany" \
-    --results 25
+    --results 25 \
+    --hours_old 168
 ```
 
 | Argument | Default | Description |
 |----------|---------|-------------|
 | `--search_term` | required | Job title or keywords |
-| `--location` | required | City or country |
+| `--location` | required | One or more locations, comma-separated (`Berlin, Munich`) |
 | `--sites` | `indeed` | Comma-separated: `indeed`, `linkedin`, `glassdoor`, `zip_recruiter`, `google` |
 | `--country` | `germany` | Country for Indeed (`country_indeed` parameter) |
-| `--results` | `20` | Max results per site |
-| `--hours_old` | `720` | Only fetch listings newer than N hours |
+| `--results` | `20` | Max results per site × location |
+| `--hours_old` | `720` | Only fetch listings newer than N hours. Floats allowed (`0.25` = 15 minutes). |
 | `--output_dir` | `skills/job_hunter/output` | Where to save the CSV |
+
+Each `site × location` is scraped independently — if Indeed/Berlin fails, LinkedIn/Munich still runs.
 
 ---
 
@@ -241,8 +285,12 @@ Make sure `--country germany` is set. Indeed requires this for non-US searches.
 
 **`streamlit: command not found`**
 
-Your virtual environment is not activated. Run the activate command for your OS first, then retry.
+Your virtual environment is not activated. Run the activate command for your OS first.
 
-**Dashboard shows scraper error but log is empty**
+**Dashboard shows "scraper returned no results"**
 
-Check that `skills/job_hunter/scraper.py` exists and that all packages from `requirements.txt` are installed in your active virtual environment.
+Open the **Scraper log** expander below the error — it shows per-site / per-location status. Common causes: rate-limiting on a single board, a typo in `--country`, or `Max listing age` set too tight.
+
+**Filters cleared themselves after re-running the search**
+
+Streamlit re-initializes multiselect defaults whenever the underlying dataset changes. Re-apply filters after a new search.
