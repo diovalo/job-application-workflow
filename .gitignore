@@ -18,8 +18,11 @@ resources/*.pdf
 resources/*.docx
 
 # ─── Scraped Output (generated data, not source code) ─────────────────────────
-executions/output/
+skills/job_hunter/output/
 scraped_*.csv
+
+# ─── Claude Code ─────────────────────────────────────────────────────────────
+.claude/
 
 # ─── OS & Editor ─────────────────────────────────────────────────────────────
 .DS_Store

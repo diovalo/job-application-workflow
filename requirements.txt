@@ -2,3 +2,5 @@ streamlit>=1.30.0
 pandas>=2.0.0
 python-jobspy>=1.1.48
 numpy>=2.0.0  # pinned above 2.0 — 1.26.3 (MinGW build) crashes on Windows
+anthropic>=0.25.0
+
